@@ -12,8 +12,7 @@
     orderStatusFromItems, getItemsInOven, countOvenItems, ovenHasSpace,
     getOrderTotal, getOrderPrepMinutes, getOrderCookMinutes,
     computeSchedule, getOrderEtaMinutes, getNextReadyMinutes,
-    svgIcon, getQueuePosition, getFirstActiveWaitingOrder,
-    renderQueueCards, advanceItemPhase, buildTicketDetails
+    svgIcon, advanceItemPhase, buildTicketDetails
   } = FV;
 
   let menu = loadMenu();
@@ -32,8 +31,8 @@
   const composeEmpty = $('compose-empty');
   const composeDetail = $('compose-detail');
   const composeHint = $('compose-hint');
-  const queueList = $('queue-list');
-  const queueEmpty = $('queue-empty');
+  const queueList = $('queue-list');       // peut être null
+  const queueEmpty = $('queue-empty');     // peut être null
   const ticketOverlay = $('ticket-overlay');
   const toastContainer = $('toast-container');
   const btnAddIngredient = $('btn-add-ingredient');
@@ -64,6 +63,7 @@
   // RENDER: MENU
   // --------------------------------------------------
   function renderMenu() {
+    if (!menuGrid) return;
     if (menu.length === 0) {
       menuGrid.innerHTML = '<div class="queue-empty" style="grid-column:1/-1;"><p class="queue-empty-title">Aucun plat au menu</p><p class="queue-empty-text">Ajoutez des plats depuis la page Admin.</p></div>';
       return;
@@ -121,6 +121,7 @@
   }
 
   function renderIngredients() {
+    if (!ingredientsList) return;
     if (currentIngredients.length === 0) {
       ingredientsList.innerHTML = '<li class="ingredient-chip removed" style="pointer-events:none;"><span class="ingredient-name">Aucun ingrédient</span></li>';
       return;
@@ -259,7 +260,6 @@
       });
     }
     toast(qty + ' × ' + pizza.name + ' ajouté(s) au ticket.', 'success');
-    // Keep selection for fast adding of same or another variant
     $('item-qty').value = '1';
     $('item-note').value = '';
     renderCart();
@@ -290,7 +290,6 @@
       estimatedWaitMinutes: 0,
       items: cart.map(it => ({ ...it, ingredients: it.ingredients.map(x => ({ ...x })), phase: 'waiting' }))
     };
-    // ETA computed including this new order at the end of the FIFO queue
     const projected = computeSchedule(orders.concat([order]));
     let eta = 0;
     for (const it of order.items) {
@@ -302,7 +301,6 @@
     orders.push(order);
     saveOrders(orders);
 
-    // Reset composer
     customerNameInput.value = '';
     orderNoteInput.value = '';
     selectedPizzaId = null;
@@ -315,20 +313,26 @@
   }
 
   // --------------------------------------------------
-  // RENDER: QUEUE / KITCHEN BOARD
+  // RENDER: QUEUE / KITCHEN BOARD (neutralisé si absent)
   // --------------------------------------------------
   function renderQueue() {
+    if (!queueList || !queueEmpty) return;
     const visible = orders.filter(o => activeFilter === 'all' ? true : o.status === activeFilter);
     if (visible.length === 0) {
       queueList.innerHTML = '';
       queueEmpty.classList.remove('hidden');
-      queueEmpty.querySelector('.queue-empty-text').textContent = activeFilter === 'all'
-        ? "Les nouvelles commandes apparaîtront ici, dans l'ordre d'arrivée."
-        : 'Aucune commande dans cette catégorie pour le moment.';
+      const textEl = queueEmpty.querySelector('.queue-empty-text');
+      if (textEl) {
+        textEl.textContent = activeFilter === 'all'
+          ? "Les nouvelles commandes apparaîtront ici, dans l'ordre d'arrivée."
+          : 'Aucune commande dans cette catégorie pour le moment.';
+      }
       return;
     }
     queueEmpty.classList.add('hidden');
-    queueList.innerHTML = renderQueueCards(orders, menu, activeFilter);
+    if (typeof FV.renderQueueCards === 'function') {
+      queueList.innerHTML = FV.renderQueueCards(orders, menu, activeFilter);
+    }
   }
 
   function advancePhase(orderId, itemId, newPhase) {
@@ -428,13 +432,16 @@
 
     btnPlaceOrder.addEventListener('click', placeOrder);
 
-    queueList.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-action]');
-      if (!btn) return;
-      const action = btn.getAttribute('data-action');
-      if (action === 'ticket') showTicket(getOrder(btn.getAttribute('data-order')));
-      if (action === 'phase') advancePhase(btn.getAttribute('data-order'), btn.getAttribute('data-item'), btn.getAttribute('data-phase'));
-    });
+    // File de préparation : uniquement si les éléments existent
+    if (queueList) {
+      queueList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        if (action === 'ticket') showTicket(getOrder(btn.getAttribute('data-order')));
+        if (action === 'phase') advancePhase(btn.getAttribute('data-order'), btn.getAttribute('data-item'), btn.getAttribute('data-phase'));
+      });
+    }
 
     document.querySelectorAll('.filter-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -457,7 +464,6 @@
       if (e.key === 'Escape' && ticketOverlay.classList.contains('open')) closeTicket();
     });
 
-    // Live refresh when admin updates menu or another tab changes orders
     window.addEventListener('storage', (e) => {
       if (e.key === FV.MENU_KEY) { menu = loadMenu(); if (!getPizza(selectedPizzaId)) { selectedPizzaId = null; currentIngredients = []; } }
       if (e.key === FV.ORDERS_KEY) orders = loadOrders();
