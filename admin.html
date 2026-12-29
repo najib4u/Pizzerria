@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Forno Vivo — Administration & Planning</title>
+  <meta name="description" content="Administration du menu et planning en temps réel des commandes de la pizzeria Forno Vivo.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"></div>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2C8 6 4 9 4 13a8 8 0 0 0 16 0c0-4-4-7-8-11Z"/>
+            <path d="M12 22v-6"/>
+            <path d="M9 16c0-1.5 1.5-2.5 3-4 1.5 1.5 3 2.5 3 4"/>
+          </svg>
+        </div>
+        <div>
+          <p class="brand-name">Forno <span>Vivo</span></p>
+          <p class="brand-tag">Administration · Carte, ingrédients & planning en direct</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="oven-badge" id="oven-badge-admin" title="Le four supporte 10 plats à la fois">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="vertical-align:-2px"><path d="M4 7h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/><path d="M4 7V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg>
+          <span>Four : <strong id="admin-oven-count">0/10</strong></span>
+        </div>
+        <a class="admin-link" href="index.html">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+          <span>Retour aux commandes</span>
+        </a>
+        <div class="clock" id="admin-clock">--:--</div>
+      </div>
+    </header>
+
+    <!-- TABS -->
+    <nav class="admin-tabs" aria-label="Sections administration">
+      <button type="button" class="admin-tab active" data-tab="planning">Planning du jour</button>
+      <button type="button" class="admin-tab" data-tab="queue">File de préparation</button>
+      <button type="button" class="admin-tab" data-tab="clients">Plats par client</button>
+      <button type="button" class="admin-tab" data-tab="menu">Carte & plats</button>
+      <div class="admin-data-actions">
+        <span class="data-status" id="data-status"></span>
+        <button type="button" class="btn-ghost-small" id="btn-export-data" title="Exporter le menu et les commandes en JSON">Exporter JSON</button>
+        <button type="button" class="btn-ghost-small" id="btn-import-data" title="Importer un fichier JSON exporté depuis cette application">Importer JSON</button>
+        <input type="file" id="import-file" accept=".json,application/json" style="display:none;">
+      </div>
+    </nav>
+
+    <div class="storage-warning" id="storage-warning" style="display:none;" role="alert">
+      <strong>Stockage local indisponible sur cette page.</strong>
+      Les commandes ne peuvent pas être conservées ni partagées entre <code>index.html</code> et <code>admin.html</code> si les fichiers sont ouverts dans des contexts isolés. Ouvrez les deux pages depuis le même dossier avec le même navigateur (ou un serveur local), ou utilisez « Exporter JSON » depuis la page commandes puis « Importer JSON » ici.
+    </div>
+
+    <!-- TAB 1: PLANNING -->
+    <section class="admin-view active" id="view-planning">
+      <div class="stats" aria-label="Indicateurs du jour">
+        <div class="stat-card">
+          <div>
+            <p class="stat-label">Tickets affichés</p>
+            <p class="stat-value" id="plan-stat-tickets">0</p>
+          </div>
+          <div class="stat-icon terracotta" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4Z"/></svg>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <p class="stat-label">Plats affichés</p>
+            <p class="stat-value accent" id="plan-stat-dishes">0</p>
+          </div>
+          <div class="stat-icon gold" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <p class="stat-label">En cours (prép / four)</p>
+            <p class="stat-value" id="plan-stat-active">0</p>
+          </div>
+          <div class="stat-icon neutral" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/></svg>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <p class="stat-label">Sorties four</p>
+            <p class="stat-value olive" id="plan-stat-ready">0</p>
+          </div>
+          <div class="stat-icon olive" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 6 9 17l-5-5"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Suivi en temps réel</p>
+            <h2 class="panel-title">Planning de la journée</h2>
+            <p class="panel-sub">
+              Toutes les dates sont affichées par défaut · utilisez « Aujourd'hui » pour limiter au jour ·
+              <span class="live-indicator"><span class="live-dot"></span> <span id="plan-last-refresh">à l'instant</span></span>
+            </p>
+          </div>
+          <div class="plan-controls">
+            <div class="field-group">
+              <label class="field-label" for="plan-date">Date <span class="field-opt">(vide = toutes)</span></label>
+              <div class="date-row">
+                <input type="date" id="plan-date" class="field-input field-input-sm">
+                <button type="button" class="btn-chip" data-today="plan-date">Aujourd'hui</button>
+                <button type="button" class="btn-chip" data-clear-date="plan-date">Toutes</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="plan-client">Filtrer par client</label>
+              <input type="text" id="plan-client" class="field-input field-input-sm" placeholder="Nom du client..." list="client-list" autocomplete="off">
+              <datalist id="client-list"></datalist>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="plan-status">Statut</label>
+              <select id="plan-status" class="field-input field-input-sm">
+                <option value="all">Tous</option>
+                <option value="waiting">En attente</option>
+                <option value="preparing">En cours</option>
+                <option value="ready">Prêtes</option>
+                <option value="served">Servies</option>
+              </select>
+            </div>
+            <button type="button" class="btn-secondary btn-refresh" id="plan-refresh" title="Actualiser maintenant">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+              Actualiser
+            </button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="table-wrap">
+            <table class="data-table" id="plan-table">
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Heure</th>
+                  <th>Client</th>
+                  <th>Plats (préparation + cuisson)</th>
+                  <th>Avancement</th>
+                  <th>Sortie prévue</th>
+                  <th>Statut</th>
+                </tr>
+              </thead>
+              <tbody id="plan-tbody"></tbody>
+            </table>
+          </div>
+          <div class="table-empty" id="plan-empty" style="display:none;">
+            <p class="queue-empty-title">Aucune commande pour ce filtre</p>
+            <p class="queue-empty-text">Vérifiez les filtres (date, client, statut), ou importez un fichier JSON exporté depuis la page commandes.</p>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- TAB 2: KITCHEN / PREPARATION QUEUE -->
+    <section class="admin-view" id="view-queue">
+      <section class="panel panel-queue">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">La file de préparation</p>
+            <h2 class="panel-title">Cuisine · <span class="title-light">premier arrivé, premier servi</span></h2>
+            <p class="panel-sub">Chaque plat suit : <strong>Préparation</strong> → <strong>Cuisson (sortie four)</strong> → <strong>Prêt</strong>. Four : 10 plats maximum simultanément. Synchronisé en direct avec la page commandes.</p>
+          </div>
+          <div class="queue-filters">
+            <button type="button" class="filter-btn active" data-filter="all">Toutes</button>
+            <button type="button" class="filter-btn" data-filter="waiting">En attente</button>
+            <button type="button" class="filter-btn" data-filter="preparing">En cours</button>
+            <button type="button" class="filter-btn" data-filter="ready">Prêtes</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="queue-list" id="admin-queue-list"></div>
+          <div class="queue-empty" id="admin-queue-empty">
+            <div class="queue-empty-icon" aria-hidden="true">
+              <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7a3 3 0 1 1 6 0"/></svg>
+            </div>
+            <p class="queue-empty-title">Aucune commande pour le moment</p>
+            <p class="queue-empty-text">Les nouvelles commandes apparaîtront ici, dans l'ordre d'arrivée.</p>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- TAB 3: DISHES BY CLIENT -->
+    <section class="admin-view" id="view-clients">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Vue client</p>
+            <h2 class="panel-title">Liste filtrée des plats par client</h2>
+            <p class="panel-sub">Chaque ligne correspond à un plat commandé, avec son temps de préparation et de cuisson.</p>
+          </div>
+          <div class="plan-controls">
+            <div class="field-group">
+              <label class="field-label" for="client-filter">Client</label>
+              <input type="text" id="client-filter" class="field-input field-input-sm" placeholder="Tous les clients..." list="client-list" autocomplete="off">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="client-date">Date <span class="field-opt">(vide = toutes)</span></label>
+              <div class="date-row">
+                <input type="date" id="client-date" class="field-input field-input-sm">
+                <button type="button" class="btn-chip" data-today="client-date">Aujourd'hui</button>
+                <button type="button" class="btn-chip" data-clear-date="client-date">Toutes</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="client-phase">Phase du plat</label>
+              <select id="client-phase" class="field-input field-input-sm">
+                <option value="all">Toutes</option>
+                <option value="waiting">En attente</option>
+                <option value="prep">Préparation</option>
+                <option value="oven">Cuisson / Four</option>
+                <option value="ready">Sortie four · Prêt</option>
+                <option value="served">Servi</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="client-summary" id="client-summary"></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>Ticket</th>
+                  <th>Plat</th>
+                  <th>Préparation</th>
+                  <th>Cuisson (sortie four)</th>
+                  <th>Ingrédients</th>
+                  <th>Phase</th>
+                  <th>Heure prévue</th>
+                </tr>
+              </thead>
+              <tbody id="client-tbody"></tbody>
+            </table>
+          </div>
+          <div class="table-empty" id="client-empty" style="display:none;">
+            <p class="queue-empty-title">Aucun plat trouvé</p>
+            <p class="queue-empty-text">Modifiez le filtre client ou la date sélectionnée.</p>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- TAB 4: MENU EDITOR -->
+    <section class="admin-view" id="view-menu">
+      <div class="stats" aria-label="Résumé du menu">
+        <div class="stat-card">
+          <div>
+            <p class="stat-label">Plats au menu</p>
+            <p class="stat-value" id="admin-stat-count">0</p>
+          </div>
+          <div class="stat-icon terracotta" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 7h12l1 13H5L6 7Z"/></svg>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <p class="stat-label">Préparation moy.</p>
+            <p class="stat-value" id="admin-stat-prep">—</p>
+          </div>
+          <div class="stat-icon gold" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 13c-1.5 0-3-1-3-2.5S4.5 8 6 8c.5-2 2.5-3 4-3 1 0 2 .5 2.5 1 .5-.5 1.5-1 2.5-1 1.5 0 3.5 1 4 3 1.5 0 3 1 3 2.5S20.5 13 19 13"/><path d="M5 13h14v2a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-2Z"/></svg>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <p class="stat-label">Cuisson moy.</p>
+            <p class="stat-value" id="admin-stat-cook">—</p>
+          </div>
+          <div class="stat-icon neutral" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3c1 3-1 4.5-1 7a3 3 0 0 0 6 0c0-2-1-3.5-2-5 0 3-2 3-2 4.5a1 1 0 0 1-2 0c0-1.5 1-2.5 1-4-2 1.5-4 4-4 7a6 6 0 0 0 12 0c0-4-3-7-5-9.5Z"/></svg>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <p class="stat-label">Capacité du four</p>
+            <p class="stat-value accent" id="admin-stat-oven">10</p>
+          </div>
+          <div class="stat-icon olive" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="admin-layout">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Carte du restaurant</p>
+              <h2 class="panel-title">Plats du menu</h2>
+              <p class="panel-sub">Ajoutez, modifiez ou supprimez les plats proposés aux clients.</p>
+            </div>
+            <button type="button" class="btn-primary" id="btn-new-dish">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>
+              <span>Nouveau plat</span>
+            </button>
+          </div>
+          <div class="panel-body">
+            <div class="admin-dish-list" id="admin-dish-list"></div>
+            <div class="queue-empty" id="admin-empty" style="display:none;">
+              <div class="queue-empty-icon" aria-hidden="true">
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M6 7h12l1 13H5L6 7Z"/></svg>
+              </div>
+              <p class="queue-empty-title">Aucun plat au menu</p>
+              <p class="queue-empty-text">Ajoutez votre premier plat pour commencer.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" id="editor-panel">
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Éditeur</p>
+              <h2 class="panel-title" id="editor-title">Ajouter un plat</h2>
+              <p class="panel-sub" id="editor-sub">Définissez le temps de préparation, le temps de cuisson (sortie four) et les ingrédients.</p>
+            </div>
+            <button type="button" class="btn-ghost-small" id="btn-reset-form">Réinitialiser</button>
+          </div>
+          <div class="panel-body">
+            <form id="dish-form" class="dish-form" novalidate>
+              <input type="hidden" id="dish-id">
+              <div class="form-row">
+                <div class="field-group">
+                  <label class="field-label" for="dish-name">Nom du plat <span class="req">*</span></label>
+                  <input type="text" id="dish-name" class="field-input" placeholder="Ex. Margherita" maxlength="40" required>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="dish-price">Prix (€) <span class="req">*</span></label>
+                  <input type="number" id="dish-price" class="field-input" placeholder="12.90" min="0" step="0.10" required>
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="dish-desc">Description</label>
+                <input type="text" id="dish-desc" class="field-input" placeholder="Courte description du plat" maxlength="90">
+              </div>
+              <div class="form-row">
+                <div class="field-group">
+                  <label class="field-label" for="dish-prep">Temps de préparation (min) <span class="req">*</span></label>
+                  <input type="number" id="dish-prep" class="field-input" value="2" min="1" max="120" step="1" required>
+                  <p class="field-help">Avant la mise au four (défaut : 2 min).</p>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="dish-cook">Temps de cuisson / sortie four (min) <span class="req">*</span></label>
+                  <input type="number" id="dish-cook" class="field-input" value="3" min="1" max="120" step="1" required>
+                  <p class="field-help">Au four, dans la limite de 10 plats (défaut : 3 min).</p>
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="dish-image">URL de l'image</label>
+                <input type="url" id="dish-image" class="field-input" placeholder="https://...">
+              </div>
+              <div class="field-group">
+                <span class="field-label">Options</span>
+                <div class="checks-row">
+                  <label class="check-label"><input type="checkbox" id="dish-veg"> <span>Végétarienne</span></label>
+                  <label class="check-label"><input type="checkbox" id="dish-hot"> <span>Epicée</span></label>
+                  <label class="check-label"><input type="checkbox" id="dish-popular"> <span>Populaire</span></label>
+                </div>
+              </div>
+              <div class="field-group">
+                <div class="ingredients-head">
+                  <div>
+                    <label class="field-label" for="dish-ingredient-input">Ingrédients du plat <span class="req">*</span></label>
+                    <p class="field-help" style="margin-top:2px;">Le chef pourra les ajuster par commande.</p>
+                  </div>
+                  <span class="ing-count" id="ing-count">0 ingrédient</span>
+                </div>
+                <div class="ingredient-add-row">
+                  <input type="text" id="dish-ingredient-input" class="field-input field-input-sm" placeholder="Ex. Mozzarella" maxlength="40">
+                  <button type="button" class="btn-add-ingredient" id="btn-add-dish-ingredient">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+                    Ajouter
+                  </button>
+                </div>
+                <ul class="ingredients-list admin-ing-list" id="dish-ingredients-list"></ul>
+              </div>
+              <div class="form-error" id="form-error" role="alert" aria-live="polite"></div>
+              <div class="form-actions">
+                <button type="button" class="btn-secondary" id="btn-cancel-edit">Annuler</button>
+                <button type="submit" class="btn-primary" id="btn-save-dish">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 6 9 17l-5-5"/></svg>
+                  <span id="btn-save-label">Enregistrer le plat</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel panel-oven-settings">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Règles de cuisine</p>
+            <h2 class="panel-title">Capacité du four & chronométrage</h2>
+            <p class="panel-sub">Le four ne supporte que 10 plats à la fois. La préparation se fait avant l'enfournement, puis la cuisson jusqu'à la sortie four.</p>
+          </div>
+        </div>
+        <div class="panel-body oven-settings-body">
+          <div class="oven-setting-card">
+            <div class="oven-setting-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 7h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/><path d="M4 7V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2"/></svg>
+            </div>
+            <div>
+              <p class="oven-setting-label">Capacité maximale</p>
+              <p class="oven-setting-value"><span id="oven-setting-value">10</span> plats simultanés au four</p>
+              <p class="oven-setting-note">Quand 10 plats sont en cuisson, le bouton « Enfourner » est bloqué jusqu'à une sortie four.</p>
+            </div>
+          </div>
+          <div class="oven-setting-card">
+            <div class="oven-setting-icon warm" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+            </div>
+            <div>
+              <p class="oven-setting-label">Deux temps distincts</p>
+              <p class="oven-setting-value">Préparation 2 min · Cuisson 3 min</p>
+              <p class="oven-setting-note">Valeurs par défaut modifiables par plat. L'attente annoncée au client additionne préparation + cuisson et respecte la file FIFO.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <footer class="footer">
+      <p><span class="footer-brand">Forno Vivo</span> · Administration & planning</p>
+      <p class="footer-note">Rafraîchissement automatique · Données conservées localement.</p>
+    </footer>
+  </div>
+
+  <!-- TICKET MODAL -->
+  <div class="modal-overlay" id="ticket-overlay" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ticket-title">
+      <div class="modal-header">
+        <div>
+          <p class="panel-kicker">Ticket client</p>
+          <h2 class="modal-title" id="ticket-title">Détail du ticket</h2>
+        </div>
+        <button type="button" class="modal-close" id="ticket-close" aria-label="Fermer">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="ticket" id="ticket">
+          <div class="ticket-top">
+            <div class="ticket-brand">
+              <span class="ticket-brand-mark" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2C8 6 4 9 4 13a8 8 0 0 0 16 0c0-4-4-7-8-11Z"/></svg>
+              </span>
+              <span class="ticket-brand-name">Forno Vivo</span>
+            </div>
+            <p class="ticket-tagline">Pizzeria artisanale</p>
+          </div>
+          <div class="ticket-perforation"></div>
+          <div class="ticket-main">
+            <div class="ticket-number-block">
+              <p class="ticket-label">Numéro de commande</p>
+              <p class="ticket-number" id="ticket-number">#001</p>
+            </div>
+            <div class="ticket-row">
+              <span class="ticket-row-label">Client</span>
+              <span class="ticket-row-value" id="ticket-customer"></span>
+            </div>
+            <div class="ticket-row">
+              <span class="ticket-row-label">Heure de commande</span>
+              <span class="ticket-row-value" id="ticket-time"></span>
+            </div>
+            <div class="ticket-row">
+              <span class="ticket-row-label">Position dans la file</span>
+              <span class="ticket-row-value" id="ticket-position"></span>
+            </div>
+            <div class="ticket-divider"></div>
+            <div id="ticket-items-wrap">
+              <p class="ticket-label">Plats commandés</p>
+              <div id="ticket-items"></div>
+            </div>
+            <div class="ticket-note-wrap" id="ticket-note-wrap" style="display:none;">
+              <p class="ticket-label">Note</p>
+              <p class="ticket-note" id="ticket-note"></p>
+            </div>
+            <div class="ticket-divider"></div>
+            <div class="ticket-wait">
+              <div>
+                <p class="ticket-label">Temps d'attente estimé</p>
+                <p class="ticket-wait-value" id="ticket-wait"></p>
+              </div>
+              <div class="ticket-wait-icon" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+              </div>
+            </div>
+            <p class="ticket-wait-note" id="ticket-wait-note"></p>
+          </div>
+          <div class="ticket-perforation"></div>
+          <div class="ticket-bottom">
+            <div class="ticket-total-row">
+              <span>Total</span>
+              <span class="ticket-total-value" id="ticket-total"></span>
+            </div>
+            <p class="ticket-footer-msg">Merci pour votre commande !<br><span>Présentez ce ticket lors du retrait.</span></p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="ticket-print">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg>
+          Imprimer le ticket
+        </button>
+        <button type="button" class="btn-primary" id="ticket-close-bottom">
+          <span>Fermer</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
+  <script src="shared.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
