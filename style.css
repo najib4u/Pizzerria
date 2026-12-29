@@ -1119,7 +1119,7 @@ ul { list-style: none; }
 @keyframes toastOut { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(10px) scale(0.96); } }
 
 /* Responsive */
-@media (max-width: 1280px) {
+@media (max-width: 1880px) {
   .menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 1120px) {
