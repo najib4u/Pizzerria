@@ -8,7 +8,7 @@
   const FV = window.FornoVivo;
   const {
     OVEN_CAPACITY, STORAGE_OK, escapeHtml, formatPrice, formatDuration, formatTime, uid,
-    loadMenu, saveMenu, loadOrders, saveOrders, exportData,
+    loadMenu, saveMenu, loadOrders, saveOrders,
     orderStatusFromItems, getItemsInOven, countOvenItems, ovenHasSpace,
     getOrderTotal, getOrderPrepMinutes, getOrderCookMinutes,
     computeSchedule, getOrderEtaMinutes, getNextReadyMinutes,
@@ -20,7 +20,6 @@
   let selectedPizzaId = null;
   let currentIngredients = [];
   let cart = []; // { itemId, pizzaId, pizzaName, price, prepMinutes, cookMinutes, ingredients, note }
-  let activeFilter = 'all';
 
   const $ = (id) => document.getElementById(id);
   const menuGrid = $('menu-grid');
@@ -31,8 +30,6 @@
   const composeEmpty = $('compose-empty');
   const composeDetail = $('compose-detail');
   const composeHint = $('compose-hint');
-  const queueList = $('queue-list');       // peut être null
-  const queueEmpty = $('queue-empty');     // peut être null
   const ticketOverlay = $('ticket-overlay');
   const toastContainer = $('toast-container');
   const btnAddIngredient = $('btn-add-ingredient');
@@ -315,32 +312,6 @@
   // --------------------------------------------------
   // RENDER: QUEUE / KITCHEN BOARD (neutralisé si absent)
   // --------------------------------------------------
-  function renderQueue() {
-    if (!queueList || !queueEmpty) return;
-    const visible = orders.filter(o => activeFilter === 'all' ? true : o.status === activeFilter);
-    if (visible.length === 0) {
-      queueList.innerHTML = '';
-      queueEmpty.classList.remove('hidden');
-      const textEl = queueEmpty.querySelector('.queue-empty-text');
-      if (textEl) {
-        textEl.textContent = activeFilter === 'all'
-          ? "Les nouvelles commandes apparaîtront ici, dans l'ordre d'arrivée."
-          : 'Aucune commande dans cette catégorie pour le moment.';
-      }
-      return;
-    }
-    queueEmpty.classList.add('hidden');
-    if (typeof FV.renderQueueCards === 'function') {
-      queueList.innerHTML = FV.renderQueueCards(orders, menu, activeFilter);
-    }
-  }
-
-  function advancePhase(orderId, itemId, newPhase) {
-    const result = advanceItemPhase(orders, orderId, itemId, newPhase);
-    if (result.ok) renderAll();
-    toast(result.message, result.type);
-  }
-
   // --------------------------------------------------
   // RENDER: STATS
   // --------------------------------------------------
@@ -365,7 +336,6 @@
     renderMenu();
     renderComposer();
     renderCart();
-    renderQueue();
     renderStats();
   }
 
@@ -432,25 +402,6 @@
 
     btnPlaceOrder.addEventListener('click', placeOrder);
 
-    // File de préparation : uniquement si les éléments existent
-    if (queueList) {
-      queueList.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-action]');
-        if (!btn) return;
-        const action = btn.getAttribute('data-action');
-        if (action === 'ticket') showTicket(getOrder(btn.getAttribute('data-order')));
-        if (action === 'phase') advancePhase(btn.getAttribute('data-order'), btn.getAttribute('data-item'), btn.getAttribute('data-phase'));
-      });
-    }
-
-    document.querySelectorAll('.filter-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        activeFilter = btn.getAttribute('data-filter') || 'all';
-        renderQueue();
-      });
-    });
 
     $('ticket-close').addEventListener('click', closeTicket);
     $('ticket-print').addEventListener('click', () => window.print());
@@ -475,7 +426,6 @@
     }, 4000);
 
     if (!STORAGE_OK) $('storage-warning').style.display = 'block';
-    $('btn-export-data').addEventListener('click', () => exportData());
   }
 
   function updateClock() { $('clock').textContent = formatTime(new Date()); }

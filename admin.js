@@ -520,7 +520,33 @@
     });
   }
 
-  function init() {
+  // --------------------------------------------------
+  // AUTH (local session gate)
+  // --------------------------------------------------
+  const AUTH_USER = 'admin';
+  const AUTH_PASS = 'fornovivo';
+  const AUTH_KEY = 'forno-vivo-admin-auth-v1';
+  let appStarted = false;
+
+  function isAuthed() {
+    try { return sessionStorage.getItem(AUTH_KEY) === '1'; } catch (e) { return false; }
+  }
+  function setAuthed(v) {
+    try { if (v) sessionStorage.setItem(AUTH_KEY, '1'); else sessionStorage.removeItem(AUTH_KEY); } catch (e) { /* ignore */ }
+  }
+  function showLogin(msg) {
+    $('login-overlay').style.display = 'flex';
+    $('admin-app').style.display = 'none';
+    const err = $('login-error');
+    if (msg) { err.textContent = msg; err.classList.add('show'); } else { err.textContent = ''; err.classList.remove('show'); }
+  }
+  function showApp() {
+    $('login-overlay').style.display = 'none';
+    $('admin-app').style.display = '';
+  }
+  function startApp() {
+    if (appStarted) { showApp(); refreshPlanning(); return; }
+    appStarted = true;
     // No date filter by default: show all dates. Use "Aujourd'hui" to restrict.
     $('plan-date').value = '';
     $('client-date').value = '';
@@ -536,6 +562,30 @@
       if (activeTab === 'queue') renderQueueAdmin();
       else if (activeTab === 'planning' || activeTab === 'clients') refreshPlanning();
     }, 2500);
+    showApp();
+  }
+
+  function init() {
+    $('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const user = $('login-user').value.trim();
+      const pass = $('login-pass').value;
+      if (user === AUTH_USER && pass === AUTH_PASS) {
+        setAuthed(true);
+        $('login-pass').value = '';
+        startApp();
+      } else {
+        showLogin('Identifiant ou mot de passe incorrect.');
+      }
+    });
+    $('btn-logout').addEventListener('click', () => {
+      setAuthed(false);
+      $('login-pass').value = '';
+      showLogin('');
+    });
+
+    if (isAuthed()) startApp();
+    else showLogin('');
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
